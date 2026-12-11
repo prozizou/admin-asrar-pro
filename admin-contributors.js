@@ -42,6 +42,26 @@
       "Merci encore pour votre contribution à ASRAR PRO ❤️\n" +
       "L'équipe ASRAR PRO";
   };
+  // Message accompagnant le reçu de paiement.
+  window.receiptMessage = function (r, p) {
+    return "Assalamou alaykoum" + (r.name ? " " + r.name : "") + ",\n\n" +
+      "Nous confirmons la réception de votre paiement de " + money(p.amount) + " (" + p.months + " mois) " +
+      "pour l'offre spéciale contributeurs d'ASRAR PRO. Votre accès Premium est actif jusqu'au " + fmtDate(p.expiresAt) + ".\n\n" +
+      "Votre reçu n° " + receiptNumber(p) + " est joint à ce message.\n\n" +
+      "Merci pour votre contribution ❤️\nL'équipe ASRAR PRO";
+  };
+
+  // Reçu (après un paiement) ou avis de renouvellement (relance) en image.
+  window.sendContributorReceipt = function (r, payment) {
+    openContributorImageModal({ kind: "receipt", name: r.name, email: r.email, phone: r.phone, payment,
+      monthlyPrice: PRICE, message: receiptMessage(r, payment) });
+  };
+  window.sendContributorReminder = function (r) {
+    openContributorImageModal({ kind: "reminder", name: r.name, email: r.email, phone: r.phone,
+      payment: r.lastPayment, expiresAt: r.expiresAt, monthlyPrice: PRICE, message: contributorMessage(r),
+      onSent: (channel) => markContacted(r.email, channel, true) });
+  };
+
   const waLink = (r) => "https://wa.me/" + encodeURIComponent(r.phone) + "?text=" + encodeURIComponent(contributorMessage(r));
   const mailLink = (r) => "mailto:" + encodeURIComponent(r.email) +
     "?subject=" + encodeURIComponent("ASRAR PRO — renouvellement de votre offre contributeur") +
@@ -115,12 +135,16 @@
         </div>
         <div class="access-card-acts">
           ${r.phone
-            ? `<a class="btn ${r.needsContact ? "primary wa-btn" : "text"}" href="${esc(waLink(r))}" target="_blank" rel="noopener" data-cb-wa="${e}">${r.needsContact ? "Relancer sur WhatsApp" : "WhatsApp"}</a>`
+            ? (r.status === "due" || r.status === "expired"
+              ? `<button class="btn ${r.needsContact ? "primary wa-btn" : "text"}" data-cb-remind="${e}">${r.needsContact ? "Relancer sur WhatsApp" : "Relancer à nouveau"}</button>`
+              : `<a class="btn text" href="${esc(waLink(r))}" target="_blank" rel="noopener">WhatsApp</a>`)
             : `<button class="btn text danger-text" data-cb-edit="${e}">Ajouter le numéro WhatsApp</button>`}
           <button class="btn ${r.needsContact ? "text" : "primary"}" data-cb-pay="${e}">Paiement reçu</button>
           <div class="kebab">
             <button class="kebab-btn" title="Plus d'actions">${ic("more") || "⋮"}</button>
             <div class="kebab-menu" hidden>
+              ${r.lastPayment ? `<button data-cb-receipt="${e}">Envoyer le dernier reçu</button>` : ""}
+              ${r.status === "active" ? `<button data-cb-remind="${e}">Envoyer l'avis de renouvellement</button>` : ""}
               <button data-cb-copy="${e}">Copier le message de relance</button>
               <button data-cb-mail="${e}">Relancer par e-mail</button>
               <button data-cb-contacted="${e}">Marquer comme relancé</button>
@@ -145,7 +169,11 @@
 
   function wire(root) {
     // Ouvrir WhatsApp ou l'e-mail enregistre la relance (le lien s'ouvre normalement).
-    root.querySelectorAll("[data-cb-wa]").forEach((a) => a.addEventListener("click", () => markContacted(a.getAttribute("data-cb-wa"), "whatsapp", true)));
+    root.querySelectorAll("[data-cb-remind]").forEach((b) => b.onclick = () => sendContributorReminder(byEmail(b.getAttribute("data-cb-remind"))));
+    root.querySelectorAll("[data-cb-receipt]").forEach((b) => b.onclick = () => {
+      const r = byEmail(b.getAttribute("data-cb-receipt"));
+      sendContributorReceipt(r, r.lastPayment);
+    });
     root.querySelectorAll("[data-cb-mail]").forEach((b) => b.onclick = () => {
       const em = b.getAttribute("data-cb-mail");
       location.href = mailLink(byEmail(em));
@@ -236,6 +264,8 @@
         $("big").hidden = true;
         showToast(mode === "edit" ? "Coordonnées enregistrées."
           : "✅ " + email + " : accès Premium jusqu'au " + fmtDate(d.expiresAt) + " (" + money(d.amount) + ").");
+        // Paiement enregistré : proposer aussitôt le reçu à envoyer.
+        if (mode !== "edit" && d.payment) sendContributorReceipt({ email, name: d.name || r.name || "", phone: d.phone || r.phone || "" }, d.payment);
         loadContributors();
         if (typeof loadAccess === "function") loadAccess();
       } catch (e) { msg.className = "msg err"; msg.textContent = e.message; btn.disabled = false; }
