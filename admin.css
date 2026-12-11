@@ -1600,3 +1600,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .contrib-alert-go { margin-left: auto; font-weight: 700; color: var(--gold-2); }
 .contrib-card .access-sub svg { width: 14px; height: 14px; vertical-align: -2px; }
 .wa-btn { background: #1f9d55 !important; border-color: #1f9d55 !important; color: #fff !important; }
+.receipt-preview { display: flex; justify-content: center; margin: 4px 0 12px; }
+.receipt-preview img { width: 100%; max-width: 300px; height: auto; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
+.receipt-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
+#rcMsg { width: 100%; resize: vertical; font: inherit; }

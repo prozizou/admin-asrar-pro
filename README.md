@@ -63,6 +63,13 @@ l'active, depuis ce panneau.
   renouvellement prérempli et note la relance ; l'e-mail reste en secours dans
   le menu ⋮ ; le paiement suivant ouvre un nouveau cycle. Le tableau de bord
   affiche un rappel tant qu'un contributeur reste à relancer.
+- **Reçu en image** : après chaque paiement enregistré, un reçu (n° `AP-AAAAMMJJ-XXXXXX`,
+  montant, période, date de fin d'accès) est généré sur l'appareil en PNG ou WebP,
+  sans service tiers. La relance joint de même un **avis de renouvellement**.
+  Sur téléphone, « Envoyer sur WhatsApp » partage l'image et le message
+  ensemble ; sur ordinateur, l'image est copiée (ou téléchargée) puis la
+  conversation du contributeur s'ouvre : coller l'image avec Ctrl+V avant
+  d'envoyer. Le dernier reçu se renvoie depuis le menu ⋮.
 - Revenus : chaque paiement compte 3 000 FCFA × mois dans les statistiques,
   et non le prix du palier 45 000. **Retirer du suivi** ne révoque pas l'accès.
 

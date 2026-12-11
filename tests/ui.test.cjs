@@ -209,12 +209,29 @@ test('Navigation par groupes, abonnements sans publicité, formations retirées,
     await page.locator('#usersSeg [data-usersub="contrib"]').click();
     await page.locator('#contribList .contrib-card').first().waitFor();
     assert.equal(await page.locator('#contribList .contrib-card').count(), 1);
-    const wa = await page.locator('[data-cb-wa]').getAttribute('href');
-    assert.match(wa, /^https:\/\/wa\.me\/221771234567\?text=/);
-    assert.match(decodeURIComponent(wa), /3 000 FCFA/);
-    assert.equal(await page.locator('[data-cb-wa]').innerText(), 'Relancer sur WhatsApp');
+    assert.equal(await page.locator('#contribList [data-cb-remind]').first().innerText(), 'Relancer sur WhatsApp');
+    // Relance : avis de renouvellement en image + message prérempli.
+    await page.locator('#contribList [data-cb-remind]').first().click();
+    await page.locator('#rcImg').waitFor();
+    assert.ok(await page.locator('#rcImg').evaluate((img) => img.complete && img.naturalWidth === 1080 && img.naturalHeight >= 1350));
+    assert.match(await page.locator('#rcMsg').inputValue(), /3 000 FCFA/);
+    assert.equal(await page.locator('#rcSend').isEnabled(), true);
+    await capture(page, 'contributor-reminder');
+    const shot = await page.locator('#rcImg').evaluate((img) => img.src);
+    const png = await page.evaluate(async (u) => { const b = await (await fetch(u)).blob(); return b.type; }, shot);
+    assert.equal(png, 'image/png');
+    await page.locator('#btnCancelBig').click();
     await page.locator('#contribFilter [data-cf="all"]').click();
     assert.equal(await page.locator('#contribList .contrib-card').count(), 2);
+    // Reçu du dernier paiement, téléchargeable en PNG ou WebP.
+    await page.locator('#contribList .contrib-card').nth(1).locator('.kebab-btn').click();
+    await page.locator('#contribList [data-cb-receipt="cheikh@example.com"]').click();
+    await page.locator('#rcImg').waitFor();
+    assert.match(await page.locator('#rcMsg').inputValue(), /reçu n° AP-\d{8}-456UVW/);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#rcWebp').click()]);
+    assert.match(dl.suggestedFilename(), /^recu-asrar-pro-ap-\d{8}-[a-z0-9]+\.webp$/);
+    await capture(page, 'contributor-receipt');
+    await page.locator('#btnCancelBig').click();
     await capture(page, 'contributors-desktop');
     await page.locator('#btnOpenContrib').click();
     assert.match(await page.locator('#cbHint').innerText(), /1 × 3 000 FCFA = 3 000 FCFA/);

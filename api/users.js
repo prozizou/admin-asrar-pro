@@ -216,9 +216,14 @@ module.exports = async (req, res) => {
       if (body.name !== undefined) upd.name = C.cleanText(body.name, 80);
       if (body.note !== undefined) upd.note = C.cleanText(body.note, 500);
       await oref.update(upd);
-      await oref.child("payments").push({ at: now, months, amount, by: who.email });
+      // Paiement : sa clé sert de numéro au reçu envoyé à l'utilisateur.
+      const payRef = oref.child("payments").push();
+      const payment = { at: now, months, amount, expiresAt, by: who.email };
+      await payRef.set(payment);
       await audit(who, "contributor_grant", em, months + " mois · " + amount + " FCFA");
-      return res.json({ ok: true, email: em, expiresAt, months, amount, level: C.ACCESS_LEVEL });
+      return res.json({ ok: true, email: em, expiresAt, months, amount, level: C.ACCESS_LEVEL,
+        phone: phone || offer.phone || "", name: upd.name ?? offer.name ?? "",
+        payment: { id: payRef.key, at: now, months, amount, expiresAt } });
     }
 
     if (action === "contributor_update") {

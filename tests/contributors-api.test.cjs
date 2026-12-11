@@ -22,7 +22,8 @@ function fakeDb(initial = {}) {
     once: async () => snap(get(p)),
     update: async (obj) => { for (const [k, v] of Object.entries(obj)) set(p + '/' + k, v); },
     remove: async () => set(p, null),
-    push: async (v) => set(p + '/k' + (++n), v),
+    push: (v) => { const key = '-Nk' + String(++n).padStart(6, '0'); const r = ref(p + '/' + key); r.key = key; if (v !== undefined) return r.set(v).then(() => r); return r; },
+    set: async (v) => set(p, v),
     child: (c) => ref(p + '/' + c),
     limitToLast: () => ref(p)
   });
@@ -82,6 +83,11 @@ test('contributor_grant : accès Premium, 3 000 FCFA par mois, coordonnées hors
   assert.equal(o.phone, '221771234567');
   assert.deepEqual(Object.values(o.payments).map((x) => x.amount), [6000]);
   assert.equal(audits[0][1], 'contributor_grant');
+  // Le paiement renvoyé sert au reçu (numéro dérivé de sa clé).
+  assert.equal(r.json.payment.amount, 6000);
+  assert.equal(r.json.payment.expiresAt, r.json.expiresAt);
+  assert.match(C.receiptNumber(r.json.payment), /^AP-\d{8}-[A-Z0-9]{1,6}$/);
+  assert.deepEqual(o.payments[r.json.payment.id].months, 2);
 });
 
 test('contributor_grant refuse les durées hors limites et un accès à vie', async () => {
@@ -137,6 +143,8 @@ test('contributor_list : mois terminé → à relancer, puis relancé, puis nouv
   assert.equal(renewed.contactedAt, null);
   assert.equal(renewed.paidMonths, 2);
   assert.equal(renewed.totalPaid, 6000);
+  assert.equal(renewed.lastPayment.amount, 3000);
+  assert.equal(renewed.lastPayment.expiresAt, renewed.expiresAt);
   assert.equal(db.data.contributor_offers['fin@example,com'].phone, '221770000000'); // conservé
 });
 
