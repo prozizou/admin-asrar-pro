@@ -1599,3 +1599,4 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .contrib-alert svg { width: 18px; height: 18px; flex: none; }
 .contrib-alert-go { margin-left: auto; font-weight: 700; color: var(--gold-2); }
 .contrib-card .access-sub svg { width: 14px; height: 14px; vertical-align: -2px; }
+.wa-btn { background: #1f9d55 !important; border-color: #1f9d55 !important; color: #fff !important; }

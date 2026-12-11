@@ -192,6 +192,9 @@ module.exports = async (req, res) => {
       ]);
       if (cur.expiresAt === "lifetime")
         return res.status(409).json({ error: "Cet utilisateur a déjà un accès à vie." });
+      // La relance se fait par WhatsApp : numéro obligatoire à l'entrée du contributeur.
+      if (!phone && !offer.phone)
+        return res.status(400).json({ error: "Numéro WhatsApp requis pour relancer le contributeur." });
 
       const now = Date.now();
       const expiresAt = C.nextExpiry(cur.expiresAt, months, now);
@@ -209,7 +212,7 @@ module.exports = async (req, res) => {
         email: em, monthlyPrice: C.MONTHLY_PRICE, expiresAt, updatedAt: now,
         since: offer.since || now
       };
-      if (body.phone !== undefined) upd.phone = phone;
+      if (phone) upd.phone = phone;
       if (body.name !== undefined) upd.name = C.cleanText(body.name, 80);
       if (body.note !== undefined) upd.note = C.cleanText(body.note, 500);
       await oref.update(upd);
@@ -226,7 +229,7 @@ module.exports = async (req, res) => {
       const upd = { updatedAt: Date.now() };
       if (body.phone !== undefined) {
         const phone = C.normPhone(body.phone);
-        if (phone === null) return res.status(400).json({ error: "Numéro WhatsApp invalide (indicatif + numéro)." });
+        if (!phone) return res.status(400).json({ error: phone === null ? "Numéro WhatsApp invalide (indicatif + numéro)." : "Numéro WhatsApp requis." });
         upd.phone = phone;
       }
       if (body.name !== undefined) upd.name = C.cleanText(body.name, 80);

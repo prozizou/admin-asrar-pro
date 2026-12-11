@@ -1,8 +1,8 @@
 // admin-contributors.js — Offre spéciale « Contributeurs » (Abonnements › Contributeurs).
 // 3 000 FCFA / mois avec les droits du palier Premium 45 000. Chaque paiement
 // reçu prolonge l'accès ; à la fin du mois payé, le contributeur passe
-// « À relancer » et l'admin le contacte par WhatsApp ou e-mail avec un message
-// prérempli. API : api/users.js (actions contributor_*), logique dans
+// « À relancer » et l'admin le relance sur WhatsApp (numéro obligatoire à
+// l'ajout) avec un message prérempli ; l'e-mail reste en secours. API : api/users.js (actions contributor_*), logique dans
 // api/_lib/contributors.js.
 
 (function () {
@@ -108,18 +108,21 @@
             <span class="badge gold">🤝 Contributeur</span>
           </div>
           <div class="access-sub">${esc(timing(r))}</div>
-          <div class="access-sub muted">${esc(paid)}${r.phone ? " · +" + esc(r.phone) : ""}</div>
+          <div class="access-sub muted">${esc(paid)}</div>
+          <div class="access-sub">${r.phone ? "WhatsApp : +" + esc(r.phone) : '<span class="contrib-todo">Numéro WhatsApp manquant</span>'}</div>
           ${r.note ? `<div class="access-sub muted">${esc(r.note)}</div>` : ""}
           ${contact}
         </div>
         <div class="access-card-acts">
-          ${r.phone ? `<a class="btn text" href="${esc(waLink(r))}" target="_blank" rel="noopener" data-cb-wa="${e}">WhatsApp</a>` : ""}
-          <a class="btn text" href="${esc(mailLink(r))}" data-cb-mail="${e}">E-mail</a>
-          <button class="btn primary" data-cb-pay="${e}">Paiement reçu</button>
+          ${r.phone
+            ? `<a class="btn ${r.needsContact ? "primary wa-btn" : "text"}" href="${esc(waLink(r))}" target="_blank" rel="noopener" data-cb-wa="${e}">${r.needsContact ? "Relancer sur WhatsApp" : "WhatsApp"}</a>`
+            : `<button class="btn text danger-text" data-cb-edit="${e}">Ajouter le numéro WhatsApp</button>`}
+          <button class="btn ${r.needsContact ? "text" : "primary"}" data-cb-pay="${e}">Paiement reçu</button>
           <div class="kebab">
             <button class="kebab-btn" title="Plus d'actions">${ic("more") || "⋮"}</button>
             <div class="kebab-menu" hidden>
               <button data-cb-copy="${e}">Copier le message de relance</button>
+              <button data-cb-mail="${e}">Relancer par e-mail</button>
               <button data-cb-contacted="${e}">Marquer comme relancé</button>
               <button data-cb-edit="${e}">Modifier les coordonnées</button>
               <button data-cb-nav="${e}">Voir la navigation</button>
@@ -143,7 +146,11 @@
   function wire(root) {
     // Ouvrir WhatsApp ou l'e-mail enregistre la relance (le lien s'ouvre normalement).
     root.querySelectorAll("[data-cb-wa]").forEach((a) => a.addEventListener("click", () => markContacted(a.getAttribute("data-cb-wa"), "whatsapp", true)));
-    root.querySelectorAll("[data-cb-mail]").forEach((a) => a.addEventListener("click", () => markContacted(a.getAttribute("data-cb-mail"), "email", true)));
+    root.querySelectorAll("[data-cb-mail]").forEach((b) => b.onclick = () => {
+      const em = b.getAttribute("data-cb-mail");
+      location.href = mailLink(byEmail(em));
+      markContacted(em, "email", true);
+    });
     root.querySelectorAll("[data-cb-contacted]").forEach((b) => b.onclick = () => markContacted(b.getAttribute("data-cb-contacted"), "other"));
     root.querySelectorAll("[data-cb-pay]").forEach((b) => b.onclick = () => openContributorModal(byEmail(b.getAttribute("data-cb-pay")), "pay"));
     root.querySelectorAll("[data-cb-edit]").forEach((b) => b.onclick = () => openContributorModal(byEmail(b.getAttribute("data-cb-edit")), "edit"));
@@ -176,8 +183,9 @@
       ${mode !== "pay" ? `
       <label class="field-lg"><span>Nom (facultatif)</span>
         <input type="text" id="cbName" maxlength="80" value="${esc(r.name || "")}"></label>
-      <label class="field-lg"><span>Numéro WhatsApp</span>
-        <input type="tel" id="cbPhone" placeholder="+221 77 123 45 67" value="${r.phone ? "+" + esc(r.phone) : ""}"></label>
+      <label class="field-lg"><span>Numéro WhatsApp (obligatoire)</span>
+        <input type="tel" id="cbPhone" required placeholder="+221 77 123 45 67" value="${r.phone ? "+" + esc(r.phone) : ""}"></label>
+      <p class="field-hint">Les relances de fin de mois partent sur ce numéro WhatsApp. Sans indicatif, un numéro à 9 chiffres commençant par 7 est considéré comme sénégalais (+221).</p>
       <label class="field-lg"><span>Note (facultatif)</span>
         <input type="text" id="cbNote" maxlength="500" placeholder="Ex. a aidé aux traductions" value="${esc(r.note || "")}"></label>` : ""}
       ${showMonths ? `
@@ -217,6 +225,7 @@
       const email = $("cbEmail").value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.className = "msg err"; msg.textContent = "E-mail invalide."; return; }
       const payload = { email };
+      if ($("cbPhone") && !$("cbPhone").value.replace(/\D/g, "")) { msg.className = "msg err"; msg.textContent = "Numéro WhatsApp requis pour les relances."; $("cbPhone").focus(); return; }
       if ($("cbName")) { payload.name = $("cbName").value; payload.phone = $("cbPhone").value; payload.note = $("cbNote").value; }
       if (mode === "edit") payload.action = "contributor_update";
       else { payload.action = "contributor_grant"; payload.months = months; }
@@ -257,7 +266,7 @@
       el.hidden = !n;
       if (!n) return;
       el.innerHTML = ic("bell") + " <span><b>" + n + " contributeur" + (n > 1 ? "s" : "") +
-        " à relancer</b> — mois payé terminé ou sur le point de l'être.</span> <span class='contrib-alert-go'>Voir</span>";
+        " à relancer sur WhatsApp</b> — mois payé terminé ou sur le point de l'être.</span> <span class='contrib-alert-go'>Voir</span>";
       el.onclick = () => { showTab("users"); showUsersSub("contrib"); };
     } catch { el.hidden = true; }
   };

@@ -89,7 +89,12 @@ test('contributor_grant refuse les durées hors limites et un accès à vie', as
   const { handler } = load(db);
   assert.equal((await call(handler, { action: 'contributor_grant', email: 'a@example.com', months: 13 })).status, 400);
   assert.equal((await call(handler, { action: 'contributor_grant', email: 'a@example.com', phone: 'abc' })).status, 400);
-  assert.equal((await call(handler, { action: 'contributor_grant', email: 'vie@example.com' })).status, 409);
+  assert.equal((await call(handler, { action: 'contributor_grant', email: 'vie@example.com', phone: '771234567' })).status, 409);
+  // Numéro WhatsApp obligatoire pour un nouveau contributeur.
+  const sansNum = await call(handler, { action: 'contributor_grant', email: 'b@example.com' });
+  assert.equal(sansNum.status, 400);
+  assert.match(sansNum.json.error, /WhatsApp requis/);
+  assert.equal(db.data.purchased_user['b@example,com'], undefined);
 });
 
 test('contributor_list : mois terminé → à relancer, puis relancé, puis nouveau cycle au paiement', async () => {
