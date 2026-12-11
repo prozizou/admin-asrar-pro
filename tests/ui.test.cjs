@@ -50,7 +50,7 @@ async function openPage({ width = 1440, signedIn = true, denied = false, fail = 
     if (url.pathname.startsWith('/api/')) {
       const payload = route.request().postDataJSON() || {};
       const endpoint = url.pathname.split('/').pop();
-      if (!['overview', 'analytics', 'activity', 'ads', 'list', 'nodes', 'list_access'].includes(payload.action)) writes.push({ endpoint, action: payload.action });
+      if (!['overview', 'analytics', 'activity', 'ads', 'list', 'nodes', 'list_access', 'contributor_list'].includes(payload.action)) writes.push({ endpoint, action: payload.action });
       if (denied) return route.fulfill({ status: 403, json: { error: 'Forbidden test account' } });
       if (failed && endpoint === 'stats') return route.fulfill({ status: 503, json: { error: 'Service temporairement indisponible.' } });
       if (empty && endpoint === 'stats' && payload.action === 'overview') return route.fulfill({ json: { kpis: {}, spark: [], countryBreakdown: [], recent: [] } });
@@ -196,14 +196,35 @@ test('Navigation par groupes, abonnements sans publicité, formations retirées,
 
     // Formations : plus d'onglet, de bouton ni de raccourci.
     await page.locator('#mainNav [data-tab="users"]').click();
-    assert.deepEqual(await page.locator('#usersSeg [data-usersub]').evaluateAll((els) => els.map((el) => el.dataset.usersub)), ['subs', 'history']);
+    assert.deepEqual(await page.locator('#usersSeg [data-usersub]').evaluateAll((els) => els.map((el) => el.dataset.usersub)), ['subs', 'contrib', 'history']);
     assert.equal(await page.locator('#btnOpenFormationCredit').count(), 0);
     assert.equal(await page.locator('#btnAddFormation').count(), 0);
     assert.match(await page.locator('#usersub-subs').innerText(), /retire les publicités/);
     await page.locator('#btnOpenGrant').click();
     assert.match(await page.locator('#editorTitle').innerText(), /sans publicité/);
     await page.locator('#btnCancelBig').click();
+
+    // Offre contributeurs : relance par WhatsApp avec message prérempli, rappel sur le tableau de bord.
+    assert.equal(await page.locator('#contribSegCount').innerText(), '1');
+    await page.locator('#usersSeg [data-usersub="contrib"]').click();
+    await page.locator('#contribList .contrib-card').first().waitFor();
+    assert.equal(await page.locator('#contribList .contrib-card').count(), 1);
+    const wa = await page.locator('[data-cb-wa]').getAttribute('href');
+    assert.match(wa, /^https:\/\/wa\.me\/221771234567\?text=/);
+    assert.match(decodeURIComponent(wa), /3 000 FCFA/);
+    assert.equal(await page.locator('[data-cb-wa]').innerText(), 'Relancer sur WhatsApp');
+    await page.locator('#contribFilter [data-cf="all"]').click();
+    assert.equal(await page.locator('#contribList .contrib-card').count(), 2);
+    await capture(page, 'contributors-desktop');
+    await page.locator('#btnOpenContrib').click();
+    assert.match(await page.locator('#cbHint').innerText(), /1 × 3 000 FCFA = 3 000 FCFA/);
+    await page.locator('#cbEmail').fill('nouveau@example.com');
+    await page.locator('#btnSubmitCb').click();
+    assert.match(await page.locator('#cbMsg').innerText(), /WhatsApp requis/);
+    await page.locator('#btnCancelBig').click();
     await page.locator('#mainNav [data-tab="dashboard"]').click();
+    await page.locator('#dashContribAlert').waitFor({ state: 'visible' });
+    assert.match(await page.locator('#dashContribAlert').innerText(), /1 contributeur à relancer sur WhatsApp/);
     await page.locator('#pagePrimaryAction').click();
     assert.equal(await page.locator('[data-create="formation"]').count(), 0);
     assert.equal(await page.locator('[data-create]').count(), 2);

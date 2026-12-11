@@ -45,6 +45,27 @@ Sur téléphone, ouvrir le panneau dans le navigateur pour retrouver le fichier
 dans les téléchargements. Les copies locales ne sont pas effacées par la
 purge du journal RTDB et doivent être supprimées manuellement. SW admin-v38.
 
+## Offre spéciale contributeurs (3 000 FCFA / mois)
+
+**Abonnements › Contributeurs** suit les personnes ayant participé à l'élaboration
+d'ASRAR PRO, à qui l'accès Premium (palier 45 000, mêmes droits que l'abonnement
+1 an) est proposé pour 3 000 FCFA par mois. Offre non publique : seul un admin
+l'active, depuis ce panneau.
+
+- **Ajouter un contributeur** : e-mail du compte, numéro WhatsApp (obligatoire), nom, note et
+  mois payés (1 à 12). L'accès est écrit dans `purchased_user` (`level: 45000`,
+  `offer: "contributor"`) ; le suivi (téléphone, paiements, relances) dans
+  `contributor_offers/{clé}`, nœud lisible par le seul Admin SDK.
+- **Paiement reçu** : prolonge l'accès depuis la fin du mois déjà payé (ou
+  depuis aujourd'hui s'il est terminé) et enregistre le paiement.
+- **À relancer** : 3 jours avant la fin du mois payé et après. **Relancer sur
+  WhatsApp** (bouton principal) ouvre la conversation avec un message de
+  renouvellement prérempli et note la relance ; l'e-mail reste en secours dans
+  le menu ⋮ ; le paiement suivant ouvre un nouveau cycle. Le tableau de bord
+  affiche un rappel tant qu'un contributeur reste à relancer.
+- Revenus : chaque paiement compte 3 000 FCFA × mois dans les statistiques,
+  et non le prix du palier 45 000. **Retirer du suivi** ne révoque pas l'accès.
+
 ## Interface et vérification
 
 La refonte propose une interface ivoire et vert profond, un thème sombre,

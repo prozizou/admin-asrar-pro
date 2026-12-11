@@ -155,6 +155,7 @@
 
       <section id="tab-dashboard" class="panel">
         <div class="dashboard-toolbar"><h2>Les chiffres clés</h2><span class="dashboard-refresh"><span id="dashUpdated" aria-live="polite"></span><button id="btnReloadDash" class="icon-btn" data-icon="refresh" aria-label="Actualiser le tableau de bord" title="Actualiser"></button></span></div>
+        <button id="dashContribAlert" type="button" class="contrib-alert" hidden></button>
         <div id="dashGrid" class="stats stats-primary" aria-label="Indicateurs clés"></div>
         <div id="dashGridSecondary" class="stats-secondary"></div>
         <div class="dashboard-grid">
@@ -240,6 +241,7 @@
       <section id="tab-users" class="panel" hidden>
         <div class="seg" id="usersSeg">
           <button data-usersub="subs" class="active">Abonnements <span id="subsSegCount"></span></button>
+          <button data-usersub="contrib">Contributeurs <span id="contribSegCount" class="seg-alert" hidden></span></button>
           <button data-usersub="history">Historique</button>
         </div>
 
@@ -256,6 +258,27 @@
           </p>
           <input type="text" id="accSearch" placeholder="Rechercher un utilisateur…">
           <div id="accessList" class="list"></div>
+        </div>
+
+        <!-- ── Offre spéciale contributeurs (3 000 FCFA / mois, droits Premium) ── -->
+        <div id="usersub-contrib" class="block" hidden>
+          <div class="bar">
+            <h3>Contributeurs <span id="contribCount" class="muted"></span></h3>
+            <button id="btnOpenContrib" class="btn primary" data-icon="add">Ajouter un contributeur</button>
+          </div>
+          <p class="muted" style="margin-bottom:6px">
+            Offre réservée aux personnes ayant participé à l'élaboration d'ASRAR PRO : accès Premium
+            pour 3 000 FCFA par mois au lieu du palier 45 000 FCFA. Chaque paiement reçu prolonge l'accès
+            d'un mois ; un contributeur passe « À relancer » 3 jours avant la fin du mois payé.
+          </p>
+          <div id="contribSummary" class="contrib-summary"></div>
+          <div class="chip-group" id="contribFilter">
+            <button type="button" class="chip active" data-cf="todo">À relancer</button>
+            <button type="button" class="chip" data-cf="active">En cours</button>
+            <button type="button" class="chip" data-cf="all">Tous</button>
+          </div>
+          <input type="text" id="contribSearch" placeholder="Rechercher un contributeur…">
+          <div id="contribList" class="list"></div>
         </div>
 
         <!-- ── Historique (octrois passés — abonnements expirés/révoqués + crédits épuisés) ── -->
@@ -537,6 +560,7 @@
   <script src="admin-content.js" defer></script>
   <script src="admin-market.js" defer></script>
   <script src="admin-users.js" defer></script>
+  <script src="admin-contributors.js" defer></script>
   <script src="admin-fonts.js" defer></script>
   <script src="admin-referral.js" defer></script>
   <script src="admin-stats.js" defer></script>

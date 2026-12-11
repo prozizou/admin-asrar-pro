@@ -148,6 +148,8 @@
   const commands = Object.entries(PAGES).map(([tab, page]) => ({ label: page[0], icon: page[5], type: "Section", run: () => showTab(tab) })).concat([
     { label: "Créer un contenu", icon: "add", type: "Action", run: actions.create },
     { label: "Offrir l'accès sans pub", icon: "users", type: "Action", run: actions.grant },
+    { label: "Contributeurs à relancer", icon: "bell", type: "Section", run: () => { showTab("users"); showUsersSub("contrib"); } },
+    { label: "Ajouter un contributeur (3 000 FCFA/mois)", icon: "users", type: "Action", run: () => openContributorModal(null, "new") },
     { label: "Ajouter un vendeur", icon: "market", type: "Action", run: actions.shop }
   ]);
   const normalize = (text) => text.toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "");

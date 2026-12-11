@@ -18,12 +18,13 @@
   window.levelLabel = (level) => LEVEL_LABELS[level] || (level ? "Niveau " + level : "Standard");
 
   // ── Sous-navigation (Abonnements / Historique) ──
-  const SUBS = ["subs", "history"];
+  const SUBS = ["subs", "contrib", "history"];
   window.showUsersSub = function (sub) {
     document.querySelectorAll("#usersSeg [data-usersub]").forEach((b) =>
       b.classList.toggle("active", b.getAttribute("data-usersub") === sub));
     SUBS.forEach((s) => { const el = $("usersub-" + s); if (el) el.hidden = s !== sub; });
     if (sub === "history") renderHistory();
+    if (sub === "contrib" && typeof loadContributors === "function") loadContributors();
   };
   document.querySelectorAll("#usersSeg [data-usersub]").forEach((b) =>
     b.onclick = () => showUsersSub(b.getAttribute("data-usersub")));
@@ -170,12 +171,13 @@
             <span class="access-email">${esc(r.email)}</span>
             <span class="access-status ${r.active ? "on" : "off"}">${r.active ? "Actif" : "Expiré"}</span>
             ${r.source === "referral" ? '<span class="badge gold">🎁 parrainage</span>' : ""}
+            ${r.offer === "contributor" ? '<span class="badge gold">🤝 contributeur · 3 000 FCFA/mois</span>' : ""}
           </div>
           <div class="access-sub">${esc(sub)}</div>
           ${nav}
         </div>
         <div class="access-card-acts">
-          <button class="btn text" data-acc-edit="${esc(r.email)}">Prolonger</button>
+          <button class="btn text" data-acc-edit="${esc(r.email)}" ${r.offer === "contributor" ? 'data-acc-contrib="1"' : ""}>Prolonger</button>
           <div class="kebab">
             <button class="kebab-btn" title="Plus d'actions">${ic("more") || "⋮"}</button>
             <div class="kebab-menu" hidden>
@@ -205,7 +207,14 @@
       try { await api("users", { action: "revoke_access", email: em }); showToast("Abonnement révoqué."); loadAccess(); }
       catch (e) { showToast(e.message, "err"); }
     });
-    root.querySelectorAll("[data-acc-edit]").forEach((b) => b.onclick = () => openGrantAccessModal(b.getAttribute("data-acc-edit")));
+    // Un contributeur se prolonge au tarif de son offre (paiement enregistré).
+    root.querySelectorAll("[data-acc-edit]").forEach((b) => b.onclick = () => {
+      const em = b.getAttribute("data-acc-edit");
+      if (b.hasAttribute("data-acc-contrib") && typeof openContributorModal === "function") {
+        const r = ACCESS.find((x) => x.email === em) || { email: em };
+        openContributorModal({ email: em, expiresAt: typeof r.expiresAt === "number" ? r.expiresAt : null }, "pay");
+      } else openGrantAccessModal(em);
+    });
     root.querySelectorAll("[data-acc-nav]").forEach((b) => b.onclick = () => openUserNavModal(b.getAttribute("data-acc-nav")));
   };
 
