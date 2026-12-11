@@ -1,6 +1,7 @@
 // api/users.js — Accès premium par e-mail (Admin SDK, admins seulement).
 const { app, verifyAdmin, audit, emailToKey, bearer } = require("./_lib/fb");
 const crypto = require("crypto");
+const C = require("./_lib/contributors");
 
 // Email valide + normalisé (minuscules) — la clé RTDB doit correspondre à celle
 // que le hub calcule à partir de l'email Google (toujours en minuscules).
@@ -138,6 +139,7 @@ module.exports = async (req, res) => {
           active: subActive(p),
           level: p.level ?? null,
           source: p.source || p.productId || "",
+          offer: p.offer || "",
           label: p.label || "",
           grantedBy: p.grantedBy || "",
           at: p.at || null,
@@ -166,6 +168,124 @@ module.exports = async (req, res) => {
         .sort((a, b) => b.at - a.at)
         .slice(0, 30);
       return res.json({ email: em, rows });
+    }
+
+    // ── OFFRE CONTRIBUTEURS (3 000 FCFA / mois, droits Premium) ──────────
+    // Voir _lib/contributors.js. Chaque paiement reçu (WhatsApp/Wave) prolonge
+    // l'accès d'un ou plusieurs mois ; la liste signale qui relancer quand le
+    // mois payé se termine.
+    if (action === "contributor_grant") {
+      const em = normEmail(email);
+      if (!em) return res.status(400).json({ error: "Email invalide." });
+      const months = Number(body.months == null ? 1 : body.months);
+      if (!Number.isInteger(months) || months < 1 || months > C.MAX_MONTHS)
+        return res.status(400).json({ error: "Nombre de mois invalide (1 à " + C.MAX_MONTHS + ")." });
+      const phone = C.normPhone(body.phone);
+      if (phone === null) return res.status(400).json({ error: "Numéro WhatsApp invalide (indicatif + numéro)." });
+
+      const key = emailToKey(em);
+      const pref = db.ref("purchased_user/" + key);
+      const oref = db.ref("contributor_offers/" + key);
+      const [cur, offer] = await Promise.all([
+        pref.once("value").then((s) => s.val() || {}),
+        oref.once("value").then((s) => s.val() || {})
+      ]);
+      if (cur.expiresAt === "lifetime")
+        return res.status(409).json({ error: "Cet utilisateur a déjà un accès à vie." });
+
+      const now = Date.now();
+      const expiresAt = C.nextExpiry(cur.expiresAt, months, now);
+      const amount = months * C.MONTHLY_PRICE;
+      const label = "Offre contributeur · 3 000 FCFA/mois · jusqu'au " + new Date(expiresAt).toLocaleDateString("fr-FR");
+      await pref.update({
+        token: cur.token || crypto.randomBytes(16).toString("hex"),
+        productId: cur.productId && cur.productId !== "admin_grant" ? cur.productId : "contributor_offer",
+        amount: cur.amount ?? 0,
+        level: Math.max(C.ACCESS_LEVEL, Number(cur.level) || 0),
+        offer: C.OFFER_ID,
+        label, grantedBy: who.email, at: now, expiresAt
+      });
+      const upd = {
+        email: em, monthlyPrice: C.MONTHLY_PRICE, expiresAt, updatedAt: now,
+        since: offer.since || now
+      };
+      if (body.phone !== undefined) upd.phone = phone;
+      if (body.name !== undefined) upd.name = C.cleanText(body.name, 80);
+      if (body.note !== undefined) upd.note = C.cleanText(body.note, 500);
+      await oref.update(upd);
+      await oref.child("payments").push({ at: now, months, amount, by: who.email });
+      await audit(who, "contributor_grant", em, months + " mois · " + amount + " FCFA");
+      return res.json({ ok: true, email: em, expiresAt, months, amount, level: C.ACCESS_LEVEL });
+    }
+
+    if (action === "contributor_update") {
+      const em = normEmail(email);
+      if (!em) return res.status(400).json({ error: "Email invalide." });
+      const oref = db.ref("contributor_offers/" + emailToKey(em));
+      if (!(await oref.once("value")).exists()) return res.status(404).json({ error: "Contributeur introuvable." });
+      const upd = { updatedAt: Date.now() };
+      if (body.phone !== undefined) {
+        const phone = C.normPhone(body.phone);
+        if (phone === null) return res.status(400).json({ error: "Numéro WhatsApp invalide (indicatif + numéro)." });
+        upd.phone = phone;
+      }
+      if (body.name !== undefined) upd.name = C.cleanText(body.name, 80);
+      if (body.note !== undefined) upd.note = C.cleanText(body.note, 500);
+      await oref.update(upd);
+      await audit(who, "contributor_update", em);
+      return res.json({ ok: true, email: em });
+    }
+
+    // Trace la relance (WhatsApp, e-mail ou autre) pour ne pas relancer deux
+    // fois le même mois ; le prochain paiement ouvre un nouveau cycle.
+    if (action === "contributor_contacted") {
+      const em = normEmail(email);
+      if (!em) return res.status(400).json({ error: "Email invalide." });
+      const channel = ["whatsapp", "email", "other"].includes(body.channel) ? body.channel : "other";
+      const oref = db.ref("contributor_offers/" + emailToKey(em));
+      if (!(await oref.once("value")).exists()) return res.status(404).json({ error: "Contributeur introuvable." });
+      const at = Date.now();
+      await oref.update({ contactedAt: at, contactedBy: who.email, contactChannel: channel });
+      await audit(who, "contributor_contacted", em, channel);
+      return res.json({ ok: true, email: em, contactedAt: at });
+    }
+
+    // Retire du suivi sans toucher à l'accès en cours (à révoquer séparément).
+    if (action === "contributor_remove") {
+      const em = normEmail(email);
+      if (!em) return res.status(400).json({ error: "Email invalide." });
+      const key = emailToKey(em);
+      await db.ref("contributor_offers/" + key).remove();
+      const pref = db.ref("purchased_user/" + key + "/offer");
+      if ((await pref.once("value")).val() === C.OFFER_ID) await pref.remove();
+      await audit(who, "contributor_remove", em);
+      return res.json({ ok: true, email: em });
+    }
+
+    if (action === "contributor_list") {
+      const [offSnap, purchSnap] = await Promise.all([
+        db.ref("contributor_offers").once("value"),
+        db.ref("purchased_user").once("value")
+      ]);
+      const purch = purchSnap.val() || {};
+      const now = Date.now();
+      const items = [];
+      for (const [key, o] of Object.entries(offSnap.val() || {})) {
+        if (!o || typeof o !== "object") continue;
+        const p = purch[key] && typeof purch[key] === "object" ? purch[key] : null;
+        items.push({
+          email: o.email || String(key).replace(/,/g, "."),
+          name: o.name || "", phone: o.phone || "", note: o.note || "",
+          since: o.since || null, monthlyPrice: o.monthlyPrice || C.MONTHLY_PRICE,
+          ...C.followUp(o, p, now)
+        });
+      }
+      C.sortItems(items);
+      return res.json({
+        items, total: items.length,
+        toContact: items.filter((i) => i.needsContact).length,
+        monthlyPrice: C.MONTHLY_PRICE, dueDays: C.DUE_DAYS
+      });
     }
 
     return res.status(400).json({ error: "Action inconnue" });

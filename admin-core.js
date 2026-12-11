@@ -518,14 +518,14 @@
 
     // Onglets rechargés à chaque visite (données volatiles).
     if (target === "diagnostics") return loadDiagnostics();
-    if (target === "dashboard") return loadDashboard();
+    if (target === "dashboard") { if (typeof refreshContribAlert === "function") refreshContribAlert(); return loadDashboard(); }
     if (target === "market") return loadMarket();
 
     // Onglets chargés une seule fois (sauf rechargement explicite via leur bouton ↻).
     if (!force && TAB_LOADED[target]) return;
     TAB_LOADED[target] = true;
     if (target === "content") loadNodesMenu();
-    if (target === "users") loadAccess();
+    if (target === "users") { loadAccess(); if (typeof loadContributors === "function") loadContributors(); }
     if (target === "fonts") loadFonts();
     if (target === "referral") loadReferral();
     if (target === "analytics") loadAnalytics();

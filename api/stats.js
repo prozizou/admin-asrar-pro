@@ -89,10 +89,13 @@ module.exports = async (req, res) => {
       const PLAN_PRICES = { 15000: 15000, 25000: 25000, 45000: 45000 };
       const subPrice = (p) => {
         if (!p || typeof p !== "object") return 0;
+        // Offre contributeur : revenu compté paiement par paiement depuis
+        // contributor_offers (3 000 FCFA/mois), pas au prix du palier 45 000.
+        if (p.offer === "contributor") return 0;
         return PLAN_PRICES[Number(p.level)] || Number(p.amount) || 0;
       };
 
-      const [purchSnap, visitsSnap, adminsSnap, vipsSnap, profSnap, sessionsSnap, settingsSnap, resetSnap] = await Promise.all([
+      const [purchSnap, visitsSnap, adminsSnap, vipsSnap, profSnap, sessionsSnap, settingsSnap, resetSnap, contribSnap] = await Promise.all([
         db.ref("purchased_user").once("value"),
         db.ref("analytics/visits").once("value"),
         db.ref("admins").once("value"),
@@ -100,7 +103,8 @@ module.exports = async (req, res) => {
         db.ref("profile_clients").once("value"),
         db.ref("user_sessions").once("value"),
         db.ref("account_settings").once("value"),
-        db.ref("admin_meta/statsResetAt").once("value")
+        db.ref("admin_meta/statsResetAt").once("value"),
+        db.ref("contributor_offers").once("value")
       ]);
       const statsResetAt = Number(resetSnap && resetSnap.val()) || 0;
 
@@ -130,6 +134,17 @@ module.exports = async (req, res) => {
             email: String(key).replace(/,/g, "."),
             amount: amt
           });
+        }
+      }
+
+      // Paiements mensuels de l'offre contributeur (un par mois réglé ou groupe de mois).
+      for (const o of Object.values((contribSnap && contribSnap.val()) || {})) {
+        for (const pay of Object.values((o && o.payments) || {})) {
+          const amt = pay && Number(pay.amount) > 0 ? Number(pay.amount) : 0;
+          if (!amt || typeof pay.at !== "number") continue;
+          revenueTotal += amt; salesTotal++;
+          if (pay.at >= now - 30 * DAY) { revenue30 += amt; sales30++; }
+          if (pay.at >= now - 7 * DAY) { revenue7 += amt; sales7++; }
         }
       }
 
