@@ -65,7 +65,8 @@ l'active, depuis ce panneau.
   affiche un rappel tant qu'un contributeur reste à relancer.
 - **Reçu en image** : après chaque paiement enregistré, un reçu (n° `AP-AAAAMMJJ-XXXXXX`,
   montant, période, date de fin d'accès) est généré sur l'appareil en PNG ou WebP,
-  sans service tiers. La relance joint de même un **avis de renouvellement**.
+  sans service tiers, au logo ASRAR Pro (`assets/receipt-logo.png`). La relance
+  joint de même un **avis de renouvellement**.
   Sur téléphone, « Envoyer sur WhatsApp » partage l'image et le message
   ensemble ; sur ordinateur, l'image est copiée (ou téléchargée) puis la
   conversation du contributeur s'ouvre : coller l'image avec Ctrl+V avant
