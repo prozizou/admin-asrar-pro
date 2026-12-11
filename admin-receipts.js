@@ -12,7 +12,7 @@
   "use strict";
 
   const W = 1080;
-  const C = { dark: "#18181b", dark2: "#27272a", accent: "#ea580c", accentSoft: "#fff7ed", ink: "#18181b",
+  const C = { dark: "#18181b", dark2: "#27272a", accent: "#d40000", accentSoft: "#fef2f2", ink: "#18181b",
     muted: "#71717a", line: "#e4e4e7", paper: "#ffffff", ok: "#15803d", okSoft: "#dcfce7", warn: "#b45309", warnSoft: "#fef3c7" };
   const FONT = "Carlito, Calibri, Inter, Arial, sans-serif";
   const money = (n) => Number(n || 0).toLocaleString("fr-FR").replace(/ | /g, " ") + " FCFA";
@@ -31,7 +31,7 @@
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = "/assets/logo-mark.png";
+    img.src = "/assets/receipt-logo.png"; // logo officiel des reçus (cercle ASRAR Pro)
   }));
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -110,13 +110,12 @@
     const g = ctx.createLinearGradient(60, 60, W - 60, 360); g.addColorStop(0, C.dark); g.addColorStop(1, C.dark2);
     ctx.fillStyle = g; ctx.fillRect(60, 60, W - 120, 300); ctx.restore();
     ctx.fillStyle = C.dark2; ctx.fillRect(60, 300, W - 120, 60);
-    if (img) ctx.drawImage(img, 110, 110, 120, 120);
+    // Logo ASRAR Pro (cercle blanc) : il porte déjà le nom de l'application.
+    if (img) ctx.drawImage(img, 100, 96, 150, 150);
     ctx.textBaseline = "alphabetic";
-    ctx.font = "700 64px " + FONT; ctx.fillStyle = C.accent; ctx.fillText("ASRAR", 260, 175);
-    const wA = ctx.measureText("ASRAR ").width;
-    ctx.fillStyle = "#fafafa"; ctx.fillText("PRO", 260 + wA, 175);
+    ctx.font = "700 54px " + FONT; ctx.fillStyle = "#fafafa"; ctx.fillText("ASRAR Pro", 276, 170);
     ctx.font = "400 30px " + FONT; ctx.fillStyle = "#d4d4d8";
-    ctx.fillText("Offre spéciale contributeurs", 262, 222);
+    ctx.fillText("Offre spéciale contributeurs", 278, 216);
     ctx.font = "700 46px " + FONT; ctx.fillStyle = "#fafafa";
     ctx.fillText(isReceipt ? "Reçu de paiement" : "Renouvellement de votre accès", 110, 320);
 
