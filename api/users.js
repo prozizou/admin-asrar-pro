@@ -43,6 +43,27 @@ function lastActivityByEmail(feedVal) {
   return out;
 }
 
+// user_contacts/{uid} → liste propre (champs attendus seulement), du plus
+// récent au plus ancien.
+function contactItems(val) {
+  const out = [];
+  for (const [uid, c] of Object.entries(val || {})) {
+    if (!c || typeof c !== "object" || typeof c.phone !== "string" || !/^\+\d{8,15}$/.test(c.phone)) continue;
+    out.push({
+      uid, email: String(c.email || "").toLowerCase(), name: String(c.name || ""),
+      phone: c.phone, display: String(c.display || c.phone), country: String(c.country || ""),
+      previousPhone: typeof c.previousPhone === "string" ? c.previousPhone : "",
+      createdAt: Number(c.createdAt) || null, updatedAt: Number(c.updatedAt) || null
+    });
+  }
+  return out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+const contactsByEmail = (val) => {
+  const out = {};
+  for (const c of contactItems(val)) if (c.email && !out[c.email]) out[c.email] = c;
+  return out;
+};
+
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "Méthode non autorisée" });
   const body = typeof req.body === "object" && req.body ? req.body
@@ -117,12 +138,14 @@ module.exports = async (req, res) => {
     }
 
     if (action === "list_access") {
-      const [purchSnap, feedSnap] = await Promise.all([
+      const [purchSnap, feedSnap, contactsSnap] = await Promise.all([
         db.ref("purchased_user").once("value"),
         // Bornée (comme stats.js « analytics ») : juste de quoi retrouver la
         // dernière page visitée par chaque e-mail, pas un historique complet.
-        db.ref("activity_feed").limitToLast(5000).once("value")
+        db.ref("activity_feed").limitToLast(5000).once("value"),
+        db.ref("user_contacts").once("value")
       ]);
+      const phoneByEmail = contactsByEmail(contactsSnap.val());
 
       // Dernière activité connue par e-mail (page + horodatage) — un seul
       // passage sur le journal plutôt qu'une requête par utilisateur.
@@ -143,6 +166,8 @@ module.exports = async (req, res) => {
           label: p.label || "",
           grantedBy: p.grantedBy || "",
           at: p.at || null,
+          phone: (phoneByEmail[email.toLowerCase()] || {}).phone || "",
+          phoneDisplay: (phoneByEmail[email.toLowerCase()] || {}).display || "",
           lastPage: last ? last.page : null,
           lastActiveAt: last ? last.at : null
         });
@@ -151,6 +176,23 @@ module.exports = async (req, res) => {
       items.sort((x, y) => (y.active - x.active) ||
         ((y.expiresAt === "lifetime" ? Infinity : y.expiresAt || 0) -
          (x.expiresAt === "lifetime" ? Infinity : x.expiresAt || 0)));
+      return res.json({ items, total: items.length });
+    }
+
+    // ── NUMÉROS WHATSAPP (obligatoires dans l'app, RTDB user_contacts/{uid}) ──
+    // Saisis par chaque membre juste après sa connexion (asrar :
+    // components/WhatsAppPhoneGate.tsx), validés pays par pays côté serveur.
+    // L'admin les consulte ici pour contacter les membres sur WhatsApp.
+    if (action === "contacts_list") {
+      const [contactsSnap, purchSnap] = await Promise.all([
+        db.ref("user_contacts").once("value"),
+        db.ref("purchased_user").once("value")
+      ]);
+      const purchases = purchSnap.val() || {};
+      const items = contactItems(contactsSnap.val()).map((c) => {
+        const p = purchases[emailToKey(c.email)];
+        return { ...c, subscribed: subActive(p) };
+      });
       return res.json({ items, total: items.length });
     }
 
