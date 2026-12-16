@@ -203,9 +203,26 @@ test('Navigation par groupes, abonnements sans publicité, formations retirées,
     // Numéros WhatsApp obligatoires : liste, filtre, lien wa.me prérempli.
     await page.locator('#usersSeg [data-usersub="phones"]').click();
     await page.locator('#phonesList .access-card').first().waitFor();
-    assert.equal(await page.locator('#phonesList .access-card').count(), 2);
+    assert.equal(await page.locator('#phonesList .access-card').count(), 3);
     assert.match(await page.locator('#phonesList').innerText(), /\+221 77 123 45 67/);
     assert.match(await page.locator('#phonesList a').first().getAttribute('href'), /^https:\/\/wa\.me\/221771234567\?text=Assalamou%20aleykoum%20Amina/);
+    // Vérification réservée à l'admin : lien wa.me nu, puis « correct » ou « révoquer ».
+    const amina = page.locator('#phonesList .access-card[data-uid="u1"]');
+    assert.equal(await amina.locator('[data-ph-check]').getAttribute('href'), 'https://wa.me/221771234567');
+    assert.match(await amina.innerText(), /À vérifier/);
+    assert.match(await page.locator('#phonesList .access-card[data-uid="u2"]').innerText(), /Vérifié le/);
+    assert.equal(await page.locator('#phonesList .access-card[data-uid="u2"] [data-ph-verify]').count(), 0);
+    assert.match(await page.locator('#phonesList .access-card[data-uid="u3"]').innerText(), /Numéro révoqué[\s\S]*\+221700000001[\s\S]*nouveau numéro sera exigé/);
+    await amina.locator('[data-ph-verify]').click();
+    await page.waitForFunction(() => /Numéro marqué comme vérifié/.test(document.getElementById('toast-container').innerText));
+    page.once('dialog', (d) => d.accept());
+    await page.locator('#phonesList .access-card[data-uid="u1"] [data-ph-revoke]').click();
+    await page.waitForFunction(() => /Numéro révoqué : un nouveau/.test(document.getElementById('toast-container').innerText));
+    assert.deepEqual(writes.splice(0).map((w) => w.action), ['contacts_verify', 'contacts_revoke']);
+    await page.locator('#phonesFilter [data-pf="todo"]').click();
+    assert.equal(await page.locator('#phonesList .access-card').count(), 1);
+    await page.locator('#phonesFilter [data-pf="revoked"]').click();
+    assert.equal(await page.locator('#phonesList .access-card.ph-revoked').count(), 1);
     await page.locator('#phonesFilter [data-pf="free"]').click();
     assert.equal(await page.locator('#phonesList .access-card').count(), 1);
     await page.locator('#phonesSearch').fill('zzz');
