@@ -18,13 +18,14 @@
   window.levelLabel = (level) => LEVEL_LABELS[level] || (level ? "Niveau " + level : "Standard");
 
   // ── Sous-navigation (Abonnements / Historique) ──
-  const SUBS = ["subs", "contrib", "history"];
+  const SUBS = ["subs", "contrib", "phones", "history"];
   window.showUsersSub = function (sub) {
     document.querySelectorAll("#usersSeg [data-usersub]").forEach((b) =>
       b.classList.toggle("active", b.getAttribute("data-usersub") === sub));
     SUBS.forEach((s) => { const el = $("usersub-" + s); if (el) el.hidden = s !== sub; });
     if (sub === "history") renderHistory();
     if (sub === "contrib" && typeof loadContributors === "function") loadContributors();
+    if (sub === "phones" && typeof loadContacts === "function") loadContacts();
   };
   document.querySelectorAll("#usersSeg [data-usersub]").forEach((b) =>
     b.onclick = () => showUsersSub(b.getAttribute("data-usersub")));
@@ -174,9 +175,11 @@
             ${r.offer === "contributor" ? '<span class="badge gold">🤝 contributeur · 3 000 FCFA/mois</span>' : ""}
           </div>
           <div class="access-sub">${esc(sub)}</div>
+          ${r.phone ? `<div class="access-sub">📱 ${esc(r.phoneDisplay || r.phone)}</div>` : ""}
           ${nav}
         </div>
         <div class="access-card-acts">
+          ${r.phone ? `<a class="btn text" href="https://wa.me/${esc(r.phone.replace(/\D/g, ""))}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
           <button class="btn text" data-acc-edit="${esc(r.email)}" ${r.offer === "contributor" ? 'data-acc-contrib="1"' : ""}>Prolonger</button>
           <div class="kebab">
             <button class="kebab-btn" title="Plus d'actions">${ic("more") || "⋮"}</button>

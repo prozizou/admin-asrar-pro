@@ -242,6 +242,7 @@
         <div class="seg" id="usersSeg">
           <button data-usersub="subs" class="active">Abonnements <span id="subsSegCount"></span></button>
           <button data-usersub="contrib">Contributeurs <span id="contribSegCount" class="seg-alert" hidden></span></button>
+          <button data-usersub="phones">Numéros WhatsApp <span id="phonesSegCount"></span></button>
           <button data-usersub="history">Historique</button>
         </div>
 
@@ -279,6 +280,25 @@
           </div>
           <input type="text" id="contribSearch" placeholder="Rechercher un contributeur…">
           <div id="contribList" class="list"></div>
+        </div>
+
+        <!-- ── Numéros WhatsApp (obligatoires dans l'app : user_contacts/{uid}) ── -->
+        <div id="usersub-phones" class="block" hidden>
+          <div class="bar">
+            <h3>Numéros WhatsApp <span id="phonesCount" class="muted"></span></h3>
+            <button id="btnPhonesCsv" class="btn" data-icon="download">Exporter (CSV)</button>
+          </div>
+          <p class="muted" style="margin-bottom:6px">
+            Chaque membre indique son numéro WhatsApp juste après sa connexion (obligatoire, vérifié pays par pays).
+            Touchez « WhatsApp » pour lui écrire directement.
+          </p>
+          <div class="chip-group" id="phonesFilter">
+            <button type="button" class="chip active" data-pf="all">Tous</button>
+            <button type="button" class="chip" data-pf="sub">Abonnés</button>
+            <button type="button" class="chip" data-pf="free">Sans abonnement</button>
+          </div>
+          <input type="text" id="phonesSearch" placeholder="Rechercher un nom, un e-mail ou un numéro…">
+          <div id="phonesList" class="list"></div>
         </div>
 
         <!-- ── Historique (octrois passés — abonnements expirés/révoqués + crédits épuisés) ── -->
@@ -562,6 +582,7 @@
   <script src="admin-users.js" defer></script>
   <script src="admin-receipts.js" defer></script>
   <script src="admin-contributors.js" defer></script>
+  <script src="admin-contacts.js" defer></script>
   <script src="admin-fonts.js" defer></script>
   <script src="admin-referral.js" defer></script>
   <script src="admin-stats.js" defer></script>

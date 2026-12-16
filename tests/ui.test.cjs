@@ -50,7 +50,7 @@ async function openPage({ width = 1440, signedIn = true, denied = false, fail = 
     if (url.pathname.startsWith('/api/')) {
       const payload = route.request().postDataJSON() || {};
       const endpoint = url.pathname.split('/').pop();
-      if (!['overview', 'analytics', 'activity', 'ads', 'list', 'nodes', 'list_access', 'contributor_list'].includes(payload.action)) writes.push({ endpoint, action: payload.action });
+      if (!['overview', 'analytics', 'activity', 'ads', 'list', 'nodes', 'list_access', 'contributor_list', 'contacts_list'].includes(payload.action)) writes.push({ endpoint, action: payload.action });
       if (denied) return route.fulfill({ status: 403, json: { error: 'Forbidden test account' } });
       if (failed && endpoint === 'stats') return route.fulfill({ status: 503, json: { error: 'Service temporairement indisponible.' } });
       if (empty && endpoint === 'stats' && payload.action === 'overview') return route.fulfill({ json: { kpis: {}, spark: [], countryBreakdown: [], recent: [] } });
@@ -196,7 +196,23 @@ test('Navigation par groupes, abonnements sans publicité, formations retirées,
 
     // Formations : plus d'onglet, de bouton ni de raccourci.
     await page.locator('#mainNav [data-tab="users"]').click();
-    assert.deepEqual(await page.locator('#usersSeg [data-usersub]').evaluateAll((els) => els.map((el) => el.dataset.usersub)), ['subs', 'contrib', 'history']);
+    assert.deepEqual(await page.locator('#usersSeg [data-usersub]').evaluateAll((els) => els.map((el) => el.dataset.usersub)), ['subs', 'contrib', 'phones', 'history']);
+    // Numéro WhatsApp du membre sur sa carte d'abonnement (lien direct wa.me).
+    await page.locator('#accessList .access-card').first().waitFor();
+    assert.equal(await page.locator('#accessList a[href="https://wa.me/221771234567"]').count(), 1);
+    // Numéros WhatsApp obligatoires : liste, filtre, lien wa.me prérempli.
+    await page.locator('#usersSeg [data-usersub="phones"]').click();
+    await page.locator('#phonesList .access-card').first().waitFor();
+    assert.equal(await page.locator('#phonesList .access-card').count(), 2);
+    assert.match(await page.locator('#phonesList').innerText(), /\+221 77 123 45 67/);
+    assert.match(await page.locator('#phonesList a').first().getAttribute('href'), /^https:\/\/wa\.me\/221771234567\?text=Assalamou%20aleykoum%20Amina/);
+    await page.locator('#phonesFilter [data-pf="free"]').click();
+    assert.equal(await page.locator('#phonesList .access-card').count(), 1);
+    await page.locator('#phonesSearch').fill('zzz');
+    assert.match(await page.locator('#phonesList').innerText(), /Aucun numéro/);
+    await page.locator('#phonesFilter [data-pf="all"]').click();
+    await page.locator('#phonesSearch').fill('');
+    await page.locator('#usersSeg [data-usersub="subs"]').click();
     assert.equal(await page.locator('#btnOpenFormationCredit').count(), 0);
     assert.equal(await page.locator('#btnAddFormation').count(), 0);
     assert.match(await page.locator('#usersub-subs').innerText(), /retire les publicités/);
