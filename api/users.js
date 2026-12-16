@@ -45,15 +45,25 @@ function lastActivityByEmail(feedVal) {
 
 // user_contacts/{uid} → liste propre (champs attendus seulement), du plus
 // récent au plus ancien.
-function contactItems(val) {
+const E164 = /^\+\d{8,15}$/;
+// Numéro révoqué par l'admin (faux / pas sur WhatsApp) : plus de `phone`,
+// l'app redemande un numéro au membre à sa prochaine ouverture.
+const revokedOf = (c) => (c && !c.phone && c.revoked && E164.test(String(c.revoked.phone || "")) ? c.revoked : null);
+// `withRevoked` : inclut les numéros révoqués en attente d'un nouveau numéro.
+function contactItems(val, { withRevoked = false } = {}) {
   const out = [];
   for (const [uid, c] of Object.entries(val || {})) {
-    if (!c || typeof c !== "object" || typeof c.phone !== "string" || !/^\+\d{8,15}$/.test(c.phone)) continue;
+    if (!c || typeof c !== "object") continue;
+    const revoked = revokedOf(c);
+    const valid = typeof c.phone === "string" && E164.test(c.phone);
+    if (!valid && !(withRevoked && revoked)) continue;
     out.push({
       uid, email: String(c.email || "").toLowerCase(), name: String(c.name || ""),
-      phone: c.phone, display: String(c.display || c.phone), country: String(c.country || ""),
+      phone: valid ? c.phone : "", display: valid ? String(c.display || c.phone) : "", country: valid ? String(c.country || "") : "",
       previousPhone: typeof c.previousPhone === "string" ? c.previousPhone : "",
-      createdAt: Number(c.createdAt) || null, updatedAt: Number(c.updatedAt) || null
+      verifiedAt: valid && c.verifiedPhone === c.phone ? Number(c.verifiedAt) || null : null,
+      revokedPhone: revoked ? revoked.phone : "", revokedAt: revoked ? Number(revoked.at) || null : null,
+      createdAt: Number(c.createdAt) || null, updatedAt: Number((revoked && revoked.at) || c.updatedAt) || null
     });
   }
   return out.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -189,11 +199,37 @@ module.exports = async (req, res) => {
         db.ref("purchased_user").once("value")
       ]);
       const purchases = purchSnap.val() || {};
-      const items = contactItems(contactsSnap.val()).map((c) => {
+      const items = contactItems(contactsSnap.val(), { withRevoked: true }).map((c) => {
         const p = purchases[emailToKey(c.email)];
         return { ...c, subscribed: subActive(p) };
       });
       return res.json({ items, total: items.length });
+    }
+
+    // Vérification du numéro par l'admin : après « Vérifier sur WhatsApp »
+    // (wa.me ouvre la discussion si le numéro a un compte WhatsApp).
+    //   contacts_verify : numéro correct → marqué vérifié (tant qu'il ne change pas) ;
+    //   contacts_revoke : numéro faux → retiré ; l'app exige un AUTRE numéro
+    //   à la prochaine ouverture (asrar : WhatsAppPhoneGate, action contact).
+    if (action === "contacts_verify" || action === "contacts_revoke") {
+      const uid = String(body.uid || "");
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return res.status(400).json({ error: "Utilisateur invalide." });
+      const ref = db.ref("user_contacts/" + uid);
+      const c = (await ref.once("value")).val();
+      if (!c || typeof c.phone !== "string" || !E164.test(c.phone)) return res.status(404).json({ error: "Aucun numéro à traiter pour ce membre." });
+      if (body.phone && body.phone !== c.phone) return res.status(409).json({ error: "Le membre a changé de numéro entre-temps. Rechargez la liste." });
+      const at = Date.now();
+      if (action === "contacts_verify") {
+        await ref.update({ verifiedAt: at, verifiedPhone: c.phone, verifiedBy: who.email });
+        await audit(who, "contact_verified", c.email || uid, c.phone);
+        return res.json({ ok: true, uid, verifiedAt: at });
+      }
+      await ref.set({
+        uid, email: c.email || "", name: c.name || "", createdAt: Number(c.createdAt) || at, updatedAt: at,
+        previousPhone: c.phone, revoked: { phone: c.phone, at, by: who.email }
+      });
+      await audit(who, "contact_revoked", c.email || uid, c.phone);
+      return res.json({ ok: true, uid, revokedAt: at });
     }
 
     // ── Navigation d'un utilisateur (fiche détaillée) ────────────────────

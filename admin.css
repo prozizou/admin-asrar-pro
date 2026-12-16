@@ -1604,3 +1604,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 .receipt-preview img { width: 100%; max-width: 300px; height: auto; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
 .receipt-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 14px; }
 #rcMsg { width: 100%; resize: vertical; font: inherit; }
+
+/* Numéros WhatsApp : actions de vérification (admin-contacts.js). */
+.ph-acts { flex-wrap: wrap; justify-content: flex-end; max-width: 420px; }
+.ph-revoked { opacity: .8; }

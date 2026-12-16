@@ -9,8 +9,12 @@ function fakeDb(initial = {}) {
   const get = (p) => p.split('/').filter(Boolean).reduce((o, k) => (o == null ? undefined : o[k]), data);
   const snap = (v) => ({ val: () => (v === undefined ? null : JSON.parse(JSON.stringify(v))),
     forEach: (fn) => Object.entries(v || {}).forEach(([key, x]) => fn({ key, val: () => x })) });
-  const ref = (p) => ({ once: async () => snap(get(p)), limitToLast: () => ref(p) });
-  return { database: { ref } };
+  const parentOf = (p) => { const ks = p.split('/').filter(Boolean); const last = ks.pop();
+    let o = data; for (const k of ks) o = (o[k] = o[k] || {}); return [o, last]; };
+  const ref = (p) => ({ once: async () => snap(get(p)), limitToLast: () => ref(p),
+    set: async (v) => { const [o, k] = parentOf(p); o[k] = JSON.parse(JSON.stringify(v)); },
+    update: async (v) => { const [o, k] = parentOf(p); o[k] = { ...(o[k] || {}), ...JSON.parse(JSON.stringify(v)) }; } });
+  return { database: { ref }, data };
 }
 
 function load(db) {
@@ -58,4 +62,28 @@ test('list_access : le numéro WhatsApp du membre accompagne son abonnement', as
   assert.equal(json.items[0].email, 'awa@example.test');
   assert.equal(json.items[0].phone, '+221771234567');
   assert.equal(json.items[0].phoneDisplay, '+221 77 123 45 67');
+});
+
+test('contacts_verify / contacts_revoke : numéro vérifié, ou révoqué et listé « en attente »', async () => {
+  const db = fakeDb(DB); const h = load(db);
+  assert.equal((await call(h, { action: 'contacts_verify', uid: '../x' })).status, 400);
+  assert.equal((await call(h, { action: 'contacts_verify', uid: 'nobody' })).status, 404);
+  assert.equal((await call(h, { action: 'contacts_verify', uid: 'u1', phone: '+221700000000' })).status, 409);
+  const ok = await call(h, { action: 'contacts_verify', uid: 'u1', phone: '+221771234567' });
+  assert.equal(ok.status, 200);
+  assert.equal(db.data.user_contacts.u1.verifiedPhone, '+221771234567');
+  assert.equal(db.data.user_contacts.u1.verifiedBy, 'admin@example.test');
+  let list = (await call(h, { action: 'contacts_list' })).json;
+  assert.ok(list.items.find((x) => x.uid === 'u1').verifiedAt);
+
+  const rv = await call(h, { action: 'contacts_revoke', uid: 'u2', phone: '+33612345678' });
+  assert.equal(rv.status, 200);
+  const c = db.data.user_contacts.u2;
+  assert.equal(c.phone, undefined);
+  assert.deepEqual([c.previousPhone, c.revoked.phone, c.revoked.by], ['+33612345678', '+33612345678', 'admin@example.test']);
+  list = (await call(h, { action: 'contacts_list' })).json;
+  const r = list.items.find((x) => x.uid === 'u2');
+  assert.equal(r.phone, ''); assert.equal(r.revokedPhone, '+33612345678');
+  // Un numéro révoqué n'apparaît plus dans les abonnements.
+  assert.equal((await call(h, { action: 'contacts_revoke', uid: 'u2' })).status, 404);
 });
