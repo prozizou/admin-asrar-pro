@@ -1608,3 +1608,7 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
 /* Numéros WhatsApp : actions de vérification (admin-contacts.js). */
 .ph-acts { flex-wrap: wrap; justify-content: flex-end; max-width: 420px; }
 .ph-revoked { opacity: .8; }
+
+/* Numéros WhatsApp : application à ouvrir sur Android (Business ou WhatsApp) */
+.wa-app-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 4px 0 10px; }
+.wa-app-pick .muted { font-size: 12px; }
