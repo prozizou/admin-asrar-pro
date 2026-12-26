@@ -224,7 +224,7 @@
         let copied = false;
         try { await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); copied = true; } catch { /* non pris en charge */ }
         if (!copied) await download("image/png", "png");
-        window.open("https://wa.me/" + encodeURIComponent(data.phone) + "?text=" + encodeURIComponent(text), "_blank", "noopener");
+        openWhatsApp("https://wa.me/" + encodeURIComponent(data.phone) + "?text=" + encodeURIComponent(text));
         showToast(copied ? "Image copiée : collez-la dans la conversation WhatsApp." : "Image téléchargée : joignez-la dans la conversation WhatsApp.");
       }
       if (typeof data.onSent === "function") data.onSent("whatsapp");

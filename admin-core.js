@@ -90,6 +90,61 @@
     }, 4000);
   };
 
+  // ── WhatsApp Business ou WhatsApp (Android) ──────────────────────────────
+  // Un lien wa.me ouvre l'application WhatsApp par défaut du téléphone (souvent
+  // WhatsApp « Messenger »). Sur Android, on ouvre plutôt l'application choisie
+  // (WhatsApp Business par défaut) avec un lien intent:// qui vise son paquet ;
+  // si elle n'est pas installée, Chrome retombe sur le lien wa.me. Ailleurs
+  // (ordinateur, iPhone : pas de lien propre à Business), wa.me est conservé.
+  const WA_APP_KEY = "admin-wa-app";
+  const WA_PACKAGES = { business: "com.whatsapp.w4b", messenger: "com.whatsapp" };
+  window.isAndroid = () => /Android/i.test(navigator.userAgent || "");
+  window.waApp = () => {
+    try { return localStorage.getItem(WA_APP_KEY) === "messenger" ? "messenger" : "business"; } catch { return "business"; }
+  };
+  window.setWaApp = (app) => {
+    try { localStorage.setItem(WA_APP_KEY, app === "messenger" ? "messenger" : "business"); } catch { /* stockage indisponible */ }
+  };
+  // wa.me/<numéro>?text=… → intent://send/?phone=…&text=…#Intent;…;end
+  window.waIntentUrl = (waMeUrl, app = waApp()) => {
+    let u;
+    try { u = new URL(waMeUrl); } catch { return waMeUrl; }
+    if (u.hostname !== "wa.me") return waMeUrl;
+    const phone = u.pathname.replace(/\D/g, "");
+    const text = u.searchParams.get("text");
+    const query = (phone ? "phone=" + phone : "") + (text != null ? (phone ? "&" : "") + "text=" + encodeURIComponent(text) : "");
+    return "intent://send/?" + query + "#Intent;scheme=whatsapp;package=" + (WA_PACKAGES[app] || WA_PACKAGES.business) +
+      ";S.browser_fallback_url=" + encodeURIComponent(waMeUrl) + ";end";
+  };
+  // Ouvre une discussion WhatsApp (pour les ouvertures sans lien <a>).
+  window.openWhatsApp = (waMeUrl) => {
+    if (isAndroid()) location.href = waIntentUrl(waMeUrl);
+    else window.open(waMeUrl, "_blank", "noopener");
+  };
+  // Tous les liens wa.me de l'admin passent par l'application choisie sur Android.
+  document.addEventListener("click", (e) => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href^="https://wa.me/"]') : null;
+    if (!a || !isAndroid() || e.defaultPrevented || e.button !== 0) return;
+    e.preventDefault();
+    location.href = waIntentUrl(a.href);
+  });
+  // Sélecteur « Ouvrir avec » (Numéros WhatsApp) : [data-wa-app="business|messenger"].
+  window.renderWaAppPicker = () => {
+    document.querySelectorAll("[data-wa-app]").forEach((b) => {
+      const on = b.dataset.waApp === waApp();
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  };
+  document.addEventListener("click", (e) => {
+    const b = e.target && e.target.closest ? e.target.closest("[data-wa-app]") : null;
+    if (!b) return;
+    setWaApp(b.dataset.waApp);
+    renderWaAppPicker();
+    showToast(b.dataset.waApp === "messenger" ? "Les liens WhatsApp s'ouvriront dans WhatsApp." : "Les liens WhatsApp s'ouvriront dans WhatsApp Business.");
+  });
+  document.addEventListener("DOMContentLoaded", () => renderWaAppPicker());
+
   // ── Icônes SVG (jeu cohérent, trait 1.7, style Lucide) ───────────────────
   // Remplace les emojis : rendu identique sur tous les OS/navigateurs.
   const ICON_PATHS = {

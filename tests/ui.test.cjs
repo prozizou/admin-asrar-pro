@@ -25,8 +25,8 @@ before(async () => {
   browser = await playwright.chromium.launch({ headless: true, executablePath: process.env.UI_CHROMIUM_PATH || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
 });
 after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
-async function openPage({ width = 1440, signedIn = true, denied = false, fail = false, empty = false, reducedMotion = 'no-preference', storageBlocked = false, slowModule = false, hash = '' } = {}) {
-  const context = await browser.newContext({ viewport: { width, height: width > 820 ? 1000 : 844 }, serviceWorkers: 'block', reducedMotion });
+async function openPage({ width = 1440, signedIn = true, denied = false, fail = false, empty = false, reducedMotion = 'no-preference', storageBlocked = false, slowModule = false, hash = '', userAgent } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: width > 820 ? 1000 : 844 }, serviceWorkers: 'block', reducedMotion, ...(userAgent ? { userAgent } : {}) });
   const page = await context.newPage();
   const errors = [];
   const writes = [];
@@ -307,6 +307,40 @@ test('Navigation par groupes, abonnements sans publicité, formations retirées,
     await capture(page, 'ads-desktop');
     assert.deepEqual(errors, []);
     assert.deepEqual(writes, []);
+  } finally { await context.close(); }
+});
+
+test('WhatsApp Business : sur Android, les liens wa.me ouvrent l’application choisie', async () => {
+  const android = 'Mozilla/5.0 (Linux; Android 14; SM-A546B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const { page, context, errors } = await openPage({ width: 390, userAgent: android });
+  try {
+    await page.evaluate(() => showTab('users'));
+    await page.locator('#usersSeg [data-usersub="phones"]').click();
+    await page.locator('#phonesList .access-card').first().waitFor();
+    // Lien affiché inchangé (wa.me, utile pour copier) ; WhatsApp Business par défaut.
+    const link = page.locator('#phonesList .access-card[data-uid="u1"] a.btn.primary');
+    const href = await link.getAttribute('href');
+    assert.match(href, /^https:\/\/wa\.me\/221771234567\?text=/);
+    assert.equal(await page.locator('[data-wa-app="business"]').getAttribute('aria-pressed'), 'true');
+    const intent = await page.evaluate((h) => waIntentUrl(h), href);
+    assert.match(intent, /^intent:\/\/send\/\?phone=221771234567&text=Assalamou%20aleykoum%20Amina/);
+    assert.match(intent, /#Intent;scheme=whatsapp;package=com\.whatsapp\.w4b;S\.browser_fallback_url=https%3A%2F%2Fwa\.me%2F221771234567/);
+    assert.match(intent, /;end$/);
+    // Choix « WhatsApp » : paquet com.whatsapp, choix retenu ; retour à Business.
+    await page.locator('[data-wa-app="messenger"]').click();
+    assert.equal(await page.locator('[data-wa-app="messenger"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-wa-app="business"]').getAttribute('aria-pressed'), 'false');
+    assert.match(await page.evaluate((h) => waIntentUrl(h), href), /;package=com\.whatsapp;/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('admin-wa-app')), 'messenger');
+    await page.locator('[data-wa-app="business"]').click();
+    assert.equal(await page.evaluate(() => waApp()), 'business');
+    // Le clic sur « WhatsApp » est intercepté (pas d'onglet wa.me) et vise l'application.
+    await page.evaluate(() => { document.addEventListener('click', (e) => { window.__waPrevented = e.defaultPrevented; }, { once: true }); });
+    await link.dispatchEvent('click', { button: 0 });
+    assert.equal(await page.evaluate(() => window.__waPrevented), true);
+    // Ordinateur / iPhone : wa.me tel quel.
+    assert.equal(await page.evaluate(() => { Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Windows NT 10.0)' }); return isAndroid(); }), false);
+    assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
 
